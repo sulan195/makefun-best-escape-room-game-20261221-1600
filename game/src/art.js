@@ -45,6 +45,20 @@ export function drawBackdrop(ctx, s, t) {
   }
   speckle(ctx, 0, 30, VIEW.width, 560, 900, '#9fd8d2', 0.05, 11);
   speckle(ctx, 0, 30, VIEW.width, 560, 700, '#04141a', 0.16, 23);
+  // Damp stains bleeding down the stone + a cold shaft from the window.
+  for (let i = 0; i < 7; i++) {
+    const sx = 120 + i * 175, sw = 46 + (i % 3) * 26;
+    const sg2 = ctx.createLinearGradient(sx, 40, sx, 560);
+    sg2.addColorStop(0, 'rgba(6,26,30,0.34)'); sg2.addColorStop(1, 'rgba(6,26,30,0)');
+    ctx.fillStyle = sg2;
+    ctx.beginPath(); ctx.ellipse(sx, 300, sw, 270, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  const shaft = ctx.createLinearGradient(160, 120, 620, 620);
+  shaft.addColorStop(0, 'rgba(190,225,235,0.13)'); shaft.addColorStop(1, 'rgba(190,225,235,0)');
+  ctx.fillStyle = shaft;
+  ctx.beginPath(); ctx.moveTo(96, 110); ctx.lineTo(236, 110); ctx.lineTo(660, 640); ctx.lineTo(300, 640); ctx.closePath(); ctx.fill();
+  speckle(ctx, 0, 0, VIEW.width, VIEW.height, 2600, '#000000', 0.05, 131);
+  speckle(ctx, 0, 0, VIEW.width, VIEW.height, 1500, '#cfe8e2', 0.035, 137);
   // Floor: wet planks converging, with sheen.
   ctx.fillStyle = grad(ctx, 0, 590, 0, 720, [[0, '#4a3421'], [1, '#241708']]);
   ctx.fillRect(0, 590, VIEW.width, 130);
@@ -133,11 +147,12 @@ export function drawPainting(ctx, s, t) {
   ctx.stroke(); ctx.setLineDash([]);
   stars.forEach(([fx, fy], i) => {
     const sx = x + fx * w, sy = y + fy * h;
-    const pulse = 1 + Math.sin(t / 600 + i * 1.7) * 0.18;
-    const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, 20 * pulse);
+    const tier = [1, 0.78, 0.58, 0.4][i];
+    const pulse = tier * (1 + Math.sin(t / 600 + i * 1.7) * 0.1);
+    const g = ctx.createRadialGradient(sx, sy, 1, sx, sy, 22 * pulse);
     g.addColorStop(0, 'rgba(255,236,180,0.95)'); g.addColorStop(1, 'rgba(255,236,180,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, 20 * pulse, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff3cf'; ctx.beginPath(); ctx.arc(sx, sy, 4.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, 22 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff3cf'; ctx.beginPath(); ctx.arc(sx, sy, 1.8 + 3.4 * tier, 0, Math.PI * 2); ctx.fill();
   });
   ctx.fillStyle = P.parchment; ctx.font = 'italic 15px Georgia, serif'; ctx.textAlign = 'center';
   ctx.fillText('“the harbour that drowned politely”', x + w / 2, y + h + 34);
@@ -162,7 +177,7 @@ export function drawSafe(ctx, s) {
     ctx.fillText('123456789*0#'[r * 3 + c], bx + 14, by + 15);
   }
   ctx.fillStyle = P.parchment; ctx.font = 'bold 14px Georgia, serif';
-  ctx.fillText('LOCK 1 · KEYPAD', x + w / 2, y + h + 24);
+  ctx.fillText('KEYPAD SAFE', x + w / 2, y + h + 24);
 }
 
 export function drawDesk(ctx, s) {
@@ -254,7 +269,7 @@ export function drawAstrolabe(ctx, s, t) {
     ctx.lineCap = 'butt';
   }
   ctx.fillStyle = P.parchment; ctx.font = 'bold 14px Georgia, serif';
-  ctx.fillText(s.flags.dialSolved ? 'LOCK 2 · DIAL ✓' : 'LOCK 2 · ASTROLABE DIAL', cx, 566);
+  ctx.fillText(s.flags.dialSolved ? 'ASTROLABE DIAL ✓' : 'ASTROLABE DIAL', cx, 566);
 }
 
 export function drawShelfAndClock(ctx, s, t) {
@@ -276,14 +291,14 @@ export function drawShelfAndClock(ctx, s, t) {
     ctx.fillStyle = '#6e4a2c'; ctx.fillRect(x + 8, sy + 54, 184, 8);
   }
   ctx.fillStyle = P.parchment; ctx.font = 'italic 13px Georgia, serif'; ctx.textAlign = 'center';
-  ctx.fillText(s.flags.shelfSearched ? 'spines: WAVE · MOON · KEY' : 'chart shelf', x + 100, y + 252);
+  ctx.fillText('chart shelf', x + 100, y + 252);
   // Tide clock left of the shelf.
   const cx = 934, cy = 140;
   ctx.fillStyle = grad(ctx, cx - 46, cy - 46, cx + 46, cy + 46, [[0, '#e8d5a8'], [1, '#c8ab72']]);
   ctx.beginPath(); ctx.arc(cx, cy, 46, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = P.brass; ctx.lineWidth = 6; ctx.stroke();
   ctx.fillStyle = '#2a3a40'; ctx.font = 'bold 13px Georgia, serif';
-  ctx.fillText('HIGH', cx, cy - 26); ctx.fillText('TIDE', cx, cy + 38);
+  ctx.fillText('LOW', cx - 22, cy + 4); ctx.fillText('HIGH', cx + 22, cy + 4); ctx.fillText('TIDE', cx, cy + 34);
   const a = -Math.PI / 2 + (t / 60000) * Math.PI * 2;
   ctx.strokeStyle = P.coral; ctx.lineWidth = 4; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * 32, cy + Math.sin(a) * 32); ctx.stroke();
@@ -342,7 +357,7 @@ export function drawDoor(ctx, s, t) {
   ctx.fillStyle = '#241708'; ctx.beginPath(); ctx.arc(x + w / 2, y + 175, 4.6, 0, Math.PI * 2); ctx.fill();
   ctx.fillRect(x + w / 2 - 2.2, y + 175, 4.4, 11);
   ctx.fillStyle = P.parchment; ctx.font = 'bold 14px Georgia, serif';
-  ctx.fillText(open ? 'LOCK 3 · OPEN ✓' : 'LOCK 3 · TIDE SYMBOLS', x + w / 2, y + h - 14);
+  ctx.fillText(open ? 'GREAT DOOR · OPEN ✓' : 'GREAT DOOR', x + w / 2, y + h - 14);
   if (s.flags.gearSeated && !open) {
     ctx.fillStyle = '#7fe0b2'; ctx.font = 'bold 13px Georgia, serif';
     ctx.fillText('gear seated · oiled', x + w / 2, y + 208);
@@ -442,7 +457,11 @@ export function drawInventory(ctx, s, hover) {
     rr(ctx, x, y, 74, 56, 10); ctx.fill();
     ctx.strokeStyle = sel ? P.brassBright : 'rgba(201,151,63,0.45)'; ctx.lineWidth = sel ? 3 : 2;
     rr(ctx, x, y, 74, 56, 10); ctx.stroke();
+    const spent = (item === 'oilCan' && s.flags.oiled) || (item === 'gear' && s.flags.gearSeated);
+    ctx.save(); if (spent) ctx.globalAlpha = 0.42;
     ICON_DRAW[ITEMS[item].icon](ctx, x + 37, y + 24, P.brassBright);
+    ctx.restore();
+    if (spent) { ctx.fillStyle = '#7fe0b2'; ctx.font = 'bold 15px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText('✓ used', x + 37, y + 16); }
     ctx.fillStyle = P.parchment; ctx.font = 'bold 11px Georgia, serif'; ctx.textAlign = 'center';
     ctx.fillText(ITEMS[item].name, x + 37, y + 50);
   });
@@ -474,7 +493,7 @@ export function drawHud(ctx, s, t, tideFrac) {
   ctx.fillStyle = P.parchment; ctx.font = 'bold 16px Georgia, serif'; ctx.textAlign = 'center';
   ctx.fillText('💡 HINT (H)', 1192, 44);
   // Message toast.
-  if (s.message) {
+  if (s.message && !s.panel) {
     ctx.font = 'italic 19px Georgia, serif';
     const w = Math.min(1080, ctx.measureText(s.message).width + 56);
     const x = (VIEW.width - w) / 2;

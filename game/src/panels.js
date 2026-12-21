@@ -57,7 +57,7 @@ export function panelRegions(s) {
 }
 
 function drawSafePanel(ctx, s) {
-  frame(ctx, 'LOCK 1 · KEYPAD SAFE', s.flags.safeOpen
+  frame(ctx, 'KEYPAD SAFE', s.flags.safeOpen
     ? 'Open. The crank and pearl are yours.'
     : 'Four digits. The painting and the chart know them.');
   const x = 470, y = 196, w = 340, h = 330;
@@ -78,17 +78,13 @@ function drawSafePanel(ctx, s) {
     ctx.fillStyle = '#2a1d08'; ctx.font = 'bold 26px Georgia, serif';
     ctx.fillText(keys[i], bx + 36, by + 36);
   }
-  if (s.flags.chartRead && !s.flags.safeOpen) {
-    ctx.fillStyle = 'rgba(232,213,168,0.9)'; ctx.font = 'italic 17px Georgia, serif';
-    ctx.fillText('chart margin, through the lens: “brightest first — 4 · 1 · 7 · 3”', 640, 560);
-  }
 }
 
 function drawDialPanel(ctx, s, t) {
-  frame(ctx, 'LOCK 2 · ASTROLABE DIAL', s.flags.dialSolved
+  frame(ctx, 'ASTROLABE DIAL', s.flags.dialSolved
     ? 'Moon, wave, anchor. The compartment gave up its key and gear.'
     : s.flags.crankFitted
-      ? 'Click a ring to turn it. Bring moon, wave and anchor to the coral pointer.'
+      ? 'Click a ring to turn it. Three glyphs belong at the coral pointer.'
       : 'Three rings and an empty crank socket. The safe holds the crank.');
   const cx = 640, cy = 372;
   const glyphs = ['☾', '≈', '⚓', '★', '☀', '♆'];
@@ -116,10 +112,6 @@ function drawDialPanel(ctx, s, t) {
   ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx, cy, 42, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#2a1d08'; ctx.font = 'bold 36px Georgia, serif'; ctx.textAlign = 'center';
   ctx.fillText('✦', cx, cy + 13);
-  if (s.flags.crankFitted && !s.flags.dialSolved) {
-    ctx.fillStyle = 'rgba(232,213,168,0.9)'; ctx.font = 'italic 17px Georgia, serif';
-    ctx.fillText('sky, sea, harbour — in that order, outer to inner', 640, 560);
-  }
 }
 
 function drawPaintingPanel(ctx, s, t) {
@@ -149,20 +141,15 @@ function drawPaintingPanel(ctx, s, t) {
   ctx.stroke(); ctx.setLineDash([]);
   stars.forEach(([fx, fy], i) => {
     const sx = x + fx * w, sy = y + fy * h;
-    const pulse = 1 + Math.sin(t / 600 + i * 1.7) * 0.16;
-    const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 42 * pulse);
+    const tier = [1, 0.78, 0.58, 0.4][i];
+    const pulse = tier * (1 + Math.sin(t / 600 + i * 1.7) * 0.1);
+    const sg = ctx.createRadialGradient(sx, sy, 2, sx, sy, 46 * pulse);
     sg.addColorStop(0, 'rgba(255,236,180,0.95)'); sg.addColorStop(1, 'rgba(255,236,180,0)');
-    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 42 * pulse, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff3cf'; ctx.beginPath(); ctx.arc(sx, sy, 8, 0, Math.PI * 2); ctx.fill();
-    if (s.flags.chartRead) {
-      ctx.fillStyle = P.brassBright; ctx.font = 'bold 26px Georgia, serif'; ctx.textAlign = 'center';
-      ctx.fillText('4173'[i], sx, sy - 26);
-    }
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, 46 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff3cf'; ctx.beginPath(); ctx.arc(sx, sy, 3 + 6 * tier, 0, Math.PI * 2); ctx.fill();
   });
   ctx.fillStyle = P.parchment; ctx.font = 'italic 18px Georgia, serif'; ctx.textAlign = 'center';
-  ctx.fillText(s.flags.chartRead
-    ? 'Through the lens the chart names them, brightest first: 4 · 1 · 7 · 3'
-    : 'Four bright stars. Their order is written somewhere small…', 640, 560);
+  ctx.fillText('Four stars outshine the rest — brightest first, the chart said.', 640, 560);
 }
 
 function drawChartPanel(ctx, s) {
@@ -204,7 +191,7 @@ function drawChartPanel(ctx, s) {
 
 function drawDoorPanel(ctx, s) {
   const f = s.flags;
-  frame(ctx, 'LOCK 3 · THE GREAT DOOR', 'Oil, gear, silver key — and three symbols in the room\'s order.');
+  frame(ctx, 'THE GREAT DOOR', 'Oil, gear, silver key — and three symbols in the room\'s order.');
   const glyph = { sun: '☀', wave: '≈', moon: '☾', key: '⚿', anchor: '⚓', star: '★' };
   const labels = ['TIDE', 'SKY', 'ESCAPE'];
   s.doorSymbols.forEach((sym, i) => {
@@ -235,7 +222,7 @@ function drawDoorPanel(ctx, s) {
   ctx.fillStyle = '#2a1d08'; ctx.font = 'bold 24px Georgia, serif';
   ctx.fillText('TURN THE KEY ⚿', 640, by + 38);
   ctx.fillStyle = 'rgba(232,213,168,0.9)'; ctx.font = 'italic 16px Georgia, serif';
-  ctx.fillText('click a wheel to turn it · shelf spines whispered: wave, moon, key', 640, 560);
+  ctx.fillText('click a wheel to turn it — the room remembers the order', 640, 560);
 }
 
 export function drawPanel(ctx, s, t) {

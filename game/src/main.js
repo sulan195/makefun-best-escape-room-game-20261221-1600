@@ -170,7 +170,7 @@ const shot = new URLSearchParams(location.search).get('shot');
 if (shot === 'cover') {
   play(SOLVE_TO_DIAL);
   play([{ type: 'hotspot', id: 'astrolabe' }, { type: 'closePanel' }]);
-  state.message = 'Safe open, crank fitted — now wake the astrolabe.';
+  state.message = '';
 } else if (shot === 'keypad') {
   play(SOLVE_TO_DIAL.slice(0, -6));
   play([{ type: 'hotspot', id: 'safe' }, { type: 'safeDigit', digit: '4' }, { type: 'safeDigit', digit: '1' }]);

@@ -179,14 +179,15 @@ function hotspot(s, id, events) {
     case 'shelf':
       if (!f.shelfSearched) {
         f.shelfSearched = true;
-        say(s, 'Charts of every coast except the way out. One spine reads: WAVE, MOON, KEY.');
+        say(s, 'Charts of every coast except the way out. Three spines are gilt: wave, moon, key.');
         events.push({ type: 'clue', what: 'shelf' });
-      } else say(s, 'WAVE, MOON, KEY. The shelf insists.');
+      } else say(s, 'The spines still whisper their order.');
       break;
     case 'window':
       say(s, 'Moonlit water, rising. The harbour lights are going out one by one.');
       break;
     case 'lantern':
+      if (!f.lanternLit && !has(s, 'matches')) { deny(s, events, 'Too dark to relight without a match.'); break; }
       f.lanternLit = !f.lanternLit;
       say(s, f.lanternLit ? 'The lantern flares back to life.' : 'Darkness, except the sea-glow. Bold.');
       events.push({ type: 'click' });
