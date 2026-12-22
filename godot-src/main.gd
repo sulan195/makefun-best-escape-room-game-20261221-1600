@@ -686,7 +686,7 @@ func handle_click(p: Vector2) -> void:
 
 func handle_panel_click(p: Vector2) -> void:
 	# close knobs
-	var knobs := {"safe": Vector2(964, 122), "dial": Vector2(856, 116),
+	var knobs := {"safe": Vector2(964, 122), "dial": Vector2(930, 88),
 		"painting": Vector2(994, 108), "chart": Vector2(984, 112), "door": Vector2(918, 108)}
 	if knobs.has(panel) and p.distance_to(knobs[panel]) < 26.0:
 		panel = ""
@@ -1060,14 +1060,27 @@ func draw_contact_shadows() -> void:
 	# Rev6: soft offset shadows where wall props meet the brick, cast
 	# down-right away from the moon window - objects sit IN the room
 	# instead of floating on it. Drawn before every prop.
-	for r in [Rect2(88, 128, 148, 276), Rect2(308, 102, 252, 196),
-			Rect2(1018, 108, 202, 226), Rect2(330, 334, 152, 180),
-			Rect2(526, 412, 248, 96), Rect2(1042, 362, 172, 274)]:
-		rrect(Rect2(r.position + Vector2(13, 15), r.size), Color(0, 0, 0, 0.30), 14)
-		rrect(Rect2(r.position + Vector2(7, 8), r.size), Color(0, 0, 0, 0.22), 14)
-	ellipse(Vector2(946, 170), 58.0, 58.0, Color(0, 0, 0, 0.26)) # tide clock
-	ellipse(Vector2(766, 274), 56.0, 56.0, Color(0, 0, 0, 0.24)) # globe
-	ellipse(Vector2(904, 414), 94.0, 94.0, Color(0, 0, 0, 0.26)) # astrolabe
+	# Rev7: rev6 shadows were too faint/small to read (panel: GAGAL/
+	# MINIM) - wider offset, much darker core, plus a hard contact
+	# ellipse under every wall prop so each one visibly sits on the
+	# wall/floor instead of floating.
+	for r in [Rect2(88, 128, 148, 276), Rect2(298, 92, 252, 196),
+			Rect2(1008, 98, 202, 226), Rect2(320, 324, 152, 180),
+			Rect2(516, 402, 248, 114), Rect2(1032, 352, 172, 274),
+			Rect2(91, 462, 130, 154)]:
+		rrect(Rect2(r.position + Vector2(22, 24), r.size), Color(0, 0, 0, 0.34), 14)
+		rrect(Rect2(r.position + Vector2(13, 14), r.size), Color(0, 0, 0, 0.48), 14)
+		rrect(Rect2(r.position + Vector2(6, 7), r.size), Color(0, 0, 0, 0.38), 14)
+	ellipse(Vector2(950, 174), 58.0, 58.0, Color(0, 0, 0, 0.42)) # tide clock
+	ellipse(Vector2(772, 280), 57.0, 57.0, Color(0, 0, 0, 0.46)) # globe
+	ellipse(Vector2(910, 420), 95.0, 95.0, Color(0, 0, 0, 0.42)) # astrolabe
+	# hard contact ellipses under wall props (visible dark seat)
+	shadow_ellipse(Vector2(434, 300), 134, 13, 0.55) # painting/chart
+	shadow_ellipse(Vector2(1119, 340), 112, 12, 0.58) # bookshelf
+	shadow_ellipse(Vector2(766, 342), 66, 11, 0.58) # globe base
+	shadow_ellipse(Vector2(406, 518), 94, 13, 0.58) # safe
+	shadow_ellipse(Vector2(650, 526), 156, 14, 0.55) # desk
+	shadow_ellipse(Vector2(166, 626), 78, 13, 0.58) # barrel
 
 func draw_atmosphere() -> void:
 	# Rev6 cover lighting: moonlight gradient wash falling from the
@@ -1437,6 +1450,9 @@ func draw_desk() -> void:
 	rrect(Rect2(506, 402, 268, 24), Color(0, 0, 0, 0), 6, WOOD_D, 2)
 	# chart parchment on top, slightly curled
 	var chart := Rect2(540, 336, 168, 82)
+	# Rev7: dark drop shadow behind/right of the chart parchment
+	rrect(Rect2(552, 348, 168, 82), Color(0, 0, 0, 0.50), 6)
+	rrect(Rect2(546, 342, 168, 82), Color(0, 0, 0, 0.40), 6)
 	draw_set_transform(Vector2(624, 377), -0.045, Vector2.ONE)
 	draw_texture_rect(tex_parch, Rect2(-84, -41, 168, 82), true, Color(1, 1, 1))
 	rrect(Rect2(-84, -41, 168, 82), Color(0, 0, 0, 0), 5, Color(0.54, 0.42, 0.23), 2)
@@ -1454,6 +1470,10 @@ func draw_desk() -> void:
 	# books + candle
 	for i in 3:
 		rrect(Rect2(716, 386 - i * 13, 46 - i * 5, 12), [Color(0.48, 0.20, 0.16), Color(0.14, 0.32, 0.38), Color(0.36, 0.24, 0.44)][i], 3)
+	# Rev7: candle contact shadow - dark seat on the desk + wall
+	# shadow cast right of the candle body, under the warm glow
+	shadow_ellipse(Vector2(756, 407), 34, 8, 0.58)
+	rrect(Rect2(750, 352, 16, 52), Color(0, 0, 0, 0.42), 6)
 	disc(Vector2(742, 402), 12.0, BRASS)
 	draw_rect(Rect2(737, 368, 10, 34), Color(0.94, 0.90, 0.80))
 	var flick := sin(t * 11.0) * 1.6 + sin(t * 23.0) * 0.8
@@ -1461,6 +1481,10 @@ func draw_desk() -> void:
 	glow(Vector2(742 + flick, 356), 150.0, Color(1.0, 0.70, 0.34, 0.34))
 	glow(Vector2(650, 392), 170.0, Color(1.0, 0.74, 0.40, 0.16))
 	ellipse(Vector2(742, 404), 58.0, 9.0, Color(1.0, 0.78, 0.42, 0.30))
+	# Rev7: contact shadow re-asserted over the warm pool so the
+	# candle holder visibly sits on the desk, cast away from flame
+	shadow_ellipse(Vector2(762, 408), 30, 7, 0.55)
+	rrect(Rect2(752, 360, 13, 44), Color(0, 0, 0, 0.38), 6)
 	glow(Vector2(742 + flick, 356), 44.0, Color(1.0, 0.72, 0.35, 0.55))
 	poly([Vector2(742 + flick, 342), Vector2(748, 360), Vector2(742, 366), Vector2(736, 360)], Color(1.0, 0.78, 0.38))
 	disc(Vector2(742 + flick * 0.5, 358), 3.6, Color(1.0, 0.95, 0.78))
@@ -1681,6 +1705,10 @@ func draw_density_props() -> void:
 	shadow_ellipse(Vector2(284, 502), 48, 8, 0.35)
 	draw_texture_rect(tex_wood, Rect2(240, 488, 88, 10), true, Color(0.95, 0.86, 0.72))
 	rrect(Rect2(240, 488, 88, 10), Color(0, 0, 0, 0), 3, WOOD_D, 2)
+	# Rev7: bottle contact shadows - dark offset silhouettes behind
+	# the row + hard seat ellipse on the crate shelf
+	rrect(Rect2(262, 446, 66, 46), Color(0, 0, 0, 0.52), 6)
+	shadow_ellipse(Vector2(288, 492), 46, 8, 0.58)
 	for i in 3:
 		var bx := 252.0 + i * 24.0
 		rrect(Rect2(bx, 448, 15, 40), Color(0.14, 0.42, 0.36, 0.92), 5, Color(0.75, 0.95, 0.90, 0.35), 1)
@@ -1692,7 +1720,9 @@ func draw_density_props() -> void:
 	for i in 3:
 		var tx := 946.0 + i * 19.0
 		var top := Vector2(tx + 30, 486 + i * 10)
-		line(Vector2(tx + 3, 614), top + Vector2(3, 2), Color(0, 0, 0, 0.35), 17.0)
+		# Rev7: scroll-tube drop shadow, wide and dark, cast right
+		line(Vector2(tx + 13, 618), top + Vector2(13, 6), Color(0, 0, 0, 0.34), 19.0)
+		line(Vector2(tx + 8, 616), top + Vector2(8, 4), Color(0, 0, 0, 0.52), 18.0)
 		line(Vector2(tx, 612), top, PARCH.darkened(0.22 + i * 0.07), 15.0)
 		line(Vector2(tx - 4, 612), top + Vector2(-4, 0), Color(1, 1, 1, 0.28), 3.0)
 		disc(top, 8.5, BRASS)
@@ -1919,6 +1949,19 @@ func panel_backdrop(alpha: float = 0.52) -> void:
 	# diegetic zoom: the room stays lit around the object, no modal card
 	draw_rect(Rect2(0, 0, W, H), Color(0.01, 0.05, 0.08, alpha))
 	glow(Vector2(640, 350), 520.0, Color(1.0, 0.80, 0.48, 0.14))
+	# Rev7: the room tide water IS under this dimmer (drawn in
+	# draw_room before draw_panel), but its white crest, foam flecks
+	# and bright cyan body stay far more luminous than the dimmed
+	# barrel/door beside it, so both panels still read it as an
+	# un-dimmed strip floating above the dimmer. Extra heavy dim
+	# over the water band only (modal content draws after this, so
+	# it is untouched): crest/foam sink to backdrop level, no cyan
+	# band survives beside the modal.
+	var wy := water_y()
+	if wy < 642.0:
+		grad_rect(Rect2(0, wy - 4.0, W, 646.0 - wy),
+			Color(0.005, 0.03, 0.045, 0.60),
+			Color(0.005, 0.03, 0.045, 0.70), 8)
 
 # Rev6: NO foreground water while an inspection panel is open. Rev3-5
 # clipped/pre-dimmed a cyan strip beside the modal and the panel still
@@ -1983,15 +2026,22 @@ func draw_safe_panel() -> void:
 			if si > 0: # separator: each group is its own column
 				line(Vector2(gx - 27.5, -1), Vector2(gx - 27.5, 58),
 					Color(0.54, 0.42, 0.23, 0.45), 1.6)
-			glow(Vector2(gx, 15), 10.0 + 26.0 * tier,
-				Color(1.0, 0.84, 0.42, 0.05 + 0.30 * tier))
-			# Rev6: every card star SOLID filled like the painting's
-			# (column 2 read hollow with a dark core) - saturated
-			# gold at all tiers, bright cream core, dark outline
-			draw_symbol("star", Vector2(gx, 15), 9.5 + tier * 28.0,
-				Color(0.62, 0.44, 0.20, 1.0).lerp(
-					Color(0.97, 0.68, 0.16, 1.0), tier))
-			disc(Vector2(gx, 15), 2.6 + tier * 3.4, Color(1.0, 0.97, 0.86))
+			glow(Vector2(gx, 16), 10.0 + 24.0 * tier,
+				Color(1.0, 0.84, 0.42, 0.04 + 0.26 * tier))
+			# Rev7: rev6 stars still read semi-hollow (col 2) /
+			# outlined (col 3-4) - the dim tiers were small and
+			# dull brown with an oversized cream core. Now every
+			# star is large, saturated solid gold at ALL tiers
+			# (grading carried by size + glow, never by hollowing
+			# or dulling), dark outline underlay, small bright
+			# core - readable at thumbnail size on parchment.
+			var star_s := 17.0 + tier * 19.0
+			draw_symbol("star", Vector2(gx, 16), star_s * 1.22,
+				Color(0.32, 0.20, 0.04, 1.0))
+			draw_symbol("star", Vector2(gx, 16), star_s,
+				Color(0.88, 0.56, 0.10, 1.0).lerp(
+					Color(1.0, 0.74, 0.15, 1.0), tier))
+			disc(Vector2(gx, 16), 2.0 + tier * 2.4, Color(1.0, 0.97, 0.86))
 			for k in counts[si]:
 				var row_i: int = k / 4
 				var in_row := mini(4, counts[si] - row_i * 4)
@@ -2107,13 +2157,15 @@ func draw_dial_panel() -> void:
 		draw_item_icon("silverKey", Vector2(392, 520), 52.0)
 		draw_item_icon("gear", Vector2(884, 400), 52.0)
 	# bracket arm tying the close knob to the bezel - it must not float
-	line(Vector2(739, 211), Vector2(856, 116), Color(0.30, 0.21, 0.10), 13.0)
-	line(Vector2(739, 208), Vector2(856, 113), Color(BRASS_B, 0.55), 3.0)
-	disc(Vector2(739, 211), 11.0, Color(0.42, 0.30, 0.14))
-	disc(Vector2(739, 211), 5.0, BRASS_B)
-	disc(Vector2(856, 116), 24.0, Color(0.20, 0.14, 0.07))
-	ring(Vector2(856, 116), 24.0, BRASS, 3.0)
-	close_knob(Vector2(856, 116))
+	# Rev7: knob moved up-right, well clear of the astrolabe rings
+	# and crank lever (panel: X sat too close to the lever arm)
+	line(Vector2(759, 196), Vector2(930, 88), Color(0.30, 0.21, 0.10), 13.0)
+	line(Vector2(759, 193), Vector2(930, 85), Color(BRASS_B, 0.55), 3.0)
+	disc(Vector2(759, 196), 11.0, Color(0.42, 0.30, 0.14))
+	disc(Vector2(759, 196), 5.0, BRASS_B)
+	disc(Vector2(930, 88), 24.0, Color(0.20, 0.14, 0.07))
+	ring(Vector2(930, 88), 24.0, BRASS, 3.0)
+	close_knob(Vector2(930, 88))
 
 
 func draw_painting_panel() -> void:
