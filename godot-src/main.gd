@@ -2156,15 +2156,18 @@ func draw_dial_panel() -> void:
 	if flags.dialSolved:
 		draw_item_icon("silverKey", Vector2(392, 520), 52.0)
 		draw_item_icon("gear", Vector2(884, 400), 52.0)
-	# bracket arm tying the close knob to the bezel - it must not float
-	# Rev7: knob moved up-right, well clear of the astrolabe rings
-	# and crank lever (panel: X sat too close to the lever arm)
-	line(Vector2(759, 196), Vector2(930, 88), Color(0.30, 0.21, 0.10), 13.0)
-	line(Vector2(759, 193), Vector2(930, 85), Color(BRASS_B, 0.55), 3.0)
-	disc(Vector2(759, 196), 11.0, Color(0.42, 0.30, 0.14))
-	disc(Vector2(759, 196), 5.0, BRASS_B)
+	# Rev8: no bracket arm (panel rev7: the long diagonal rod read
+	# as a lollipop stick). The close knob is a self-contained
+	# brass medallion: drop shadow, dark socket, lit rim, rivets.
+	shadow_ellipse(Vector2(934, 116), 26, 7, 0.45)
+	disc(Vector2(930, 88), 27.0, Color(0.10, 0.07, 0.03))
 	disc(Vector2(930, 88), 24.0, Color(0.20, 0.14, 0.07))
-	ring(Vector2(930, 88), 24.0, BRASS, 3.0)
+	disc(Vector2(922, 80), 15.0, Color(0.34, 0.24, 0.12, 0.85))
+	ring(Vector2(930, 88), 24.0, BRASS, 3.5)
+	ring(Vector2(930, 88), 19.5, Color(BRASS_B, 0.45), 1.6)
+	for riv in 4:
+		var ra := TAU * float(riv) / 4.0 + PI / 4.0
+		disc(Vector2(930, 88) + Vector2(cos(ra), sin(ra)) * 21.5, 2.2, BRASS_B)
 	close_knob(Vector2(930, 88))
 
 
@@ -2487,6 +2490,23 @@ func draw_dawn() -> void:
 		var y := 482.0 + hash1(i * 29) * 218.0
 		var x := hash1(i * 31) * 1200.0
 		wavy_line(x, x + 30 + hash1(i) * 52, y, Color(0.75, 0.92, 0.92, 0.20 + hash1(i * 7) * 0.14), 2.4, i * 2.9 + t)
+	# Rev8: depth patches + waterfront window reflections, so the
+	# sea has volume and the skyline sits IN the water, not on it
+	for i in 9:
+		ellipse(Vector2(120 + hash1(i * 17) * 1040.0, 520 + hash1(i * 23) * 170.0),
+			90 + hash1(i * 7) * 130.0, 13 + hash1(i * 11) * 10.0,
+			Color(0.02, 0.10, 0.16, 0.20))
+	for i in 30: # broken amber reflection dashes under the houses
+		var rx := 520.0 + hash1(i * 37) * 470.0
+		var ry := 476.0 + hash1(i * 41) * 58.0
+		var rl := 12.0 + hash1(i * 43) * 30.0
+		wavy_line(rx, rx + rl, ry, Color(1.0, 0.78, 0.44, 0.30 - (ry - 476.0) * 0.003),
+			2.6, i * 3.1 + t * 1.3)
+	# foam line where the harbour wall meets the sea
+	for i in 16:
+		var fx2 := 516.0 + i * 31.0 + sin(t * 1.7 + i * 2.4) * 5.0
+		ellipse(Vector2(fx2, 472.5), 15.0 + hash1(i * 13) * 9.0, 2.6,
+			Color(0.94, 0.97, 0.94, 0.38))
 	# open great door foreground left, dawn sea through the arch
 	draw_arc(Vector2(246, 300), 158, PI, TAU, 96, Color(0.08, 0.20, 0.23), 34.0, true)
 	draw_arc(Vector2(246, 300), 158, PI, TAU, 96, Color(BRASS, 0.55), 4.0, true)
@@ -2614,9 +2634,41 @@ func draw_dawn() -> void:
 			Vector2(gx + 15.0 * sc, gy + 0.4 * sc),
 			Vector2(gx + 10.0 * sc, gy + 1.2 * sc)], bcol)
 	# moored boat + rocks fill the lower-right water
+	# Rev8: hull reflection + foam collar first, then a planked
+	# hull with gunwale, strakes, bow/stern posts and rigging -
+	# panel rev7 called the boat two stiff triangles
+	ellipse(Vector2(1091, 682), 92.0, 10.0, Color(0.03, 0.09, 0.15, 0.45))
+	for i in 9:
+		ellipse(Vector2(1018 + i * 19.0 + sin(t * 2.1 + i * 2.0) * 4.0, 676.0),
+			13.0, 2.8, Color(0.94, 0.97, 0.94, 0.40))
 	poly([Vector2(1006, 638), Vector2(1176, 638), Vector2(1138, 674), Vector2(1046, 674)], Color(0.10, 0.13, 0.26))
 	poly([Vector2(1006, 638), Vector2(1176, 638), Vector2(1162, 652), Vector2(1022, 652)], Color(0.16, 0.19, 0.34))
+	for plank in 3: # hull strakes following the taper
+		var py := 648.0 + plank * 9.0
+		var inset := 8.0 + plank * 11.0
+		line(Vector2(1006 + inset, py), Vector2(1176 - inset, py),
+			Color(0.35, 0.30, 0.42, 0.55), 2.2)
+		line(Vector2(1006 + inset, py + 2.5), Vector2(1176 - inset, py + 2.5),
+			Color(0, 0, 0, 0.35), 1.6)
+	for rib in 6: # vertical frame ribs
+		var rx2 := 1030.0 + rib * 24.0
+		line(Vector2(rx2, 641), Vector2(rx2 + (1091.0 - rx2) * 0.16, 670),
+			Color(0, 0, 0, 0.28), 2.0)
 	line(Vector2(1006, 638), Vector2(1176, 638), Color(BRASS, 0.55), 3.5)
+	line(Vector2(1012, 634), Vector2(1170, 634), Color(0.42, 0.30, 0.16), 4.0)
+	line(Vector2(1176, 638), Vector2(1184, 618), Color(0.16, 0.19, 0.34), 5.0)
+	line(Vector2(1006, 638), Vector2(998, 620), Color(0.16, 0.19, 0.34), 5.0)
+	disc(Vector2(1184, 616), 4.0, BRASS_B)
+	disc(Vector2(998, 618), 4.0, BRASS_B)
+	# rigging: forestay + backstay from the masthead
+	line(Vector2(1092, 532), Vector2(1182, 620), Color(0.06, 0.08, 0.16, 0.75), 1.8)
+	line(Vector2(1092, 532), Vector2(1000, 622), Color(0.06, 0.08, 0.16, 0.75), 1.8)
+	# deck cargo: coiled rope + crate + barrel silhouettes
+	ring(Vector2(1044, 630), 9.0, Color(0.55, 0.44, 0.28), 3.0)
+	ring(Vector2(1044, 630), 5.0, Color(0.45, 0.35, 0.21), 2.4)
+	draw_rect(Rect2(1128, 618, 22, 16), Color(0.30, 0.22, 0.13))
+	line(Vector2(1128, 618), Vector2(1150, 634), Color(0.16, 0.11, 0.06), 2.0)
+	line(Vector2(1150, 618), Vector2(1128, 634), Color(0.16, 0.11, 0.06), 2.0)
 	line(Vector2(1092, 638), Vector2(1092, 540), Color(0.10, 0.13, 0.26), 5.0)
 	# Rev6 sails belly with wind (bezier leech), shaded foot
 	var sail: Array = [Vector2(1098, 548)]
@@ -2627,6 +2679,22 @@ func draw_dawn() -> void:
 	sail.append(Vector2(1098, 628))
 	poly(sail, Color(0.94, 0.86, 0.70, 0.92))
 	poly([Vector2(1098, 628), Vector2(1152, 628), Vector2(1130, 612), Vector2(1098, 606)], Color(0.80, 0.68, 0.50, 0.55))
+	# Rev8 sail cloth: horizontal seams + dawn-lit leech edge
+	for seam in 4:
+		var sf := 0.22 + seam * 0.19
+		var sy2 := lerpf(548.0, 628.0, sf)
+		var edge_x := lerpf(1106.0, 1152.0, sf) + sin(sf * PI) * 13.0
+		line(Vector2(1099, sy2), Vector2(edge_x - 3, sy2 + 3),
+			Color(0.62, 0.50, 0.34, 0.45), 1.8)
+	var leech := PackedVector2Array()
+	for i in range(1, 13):
+		var f2: float = float(i) / 12.0
+		leech.append(Vector2(1098, 548) * (1 - f2) * (1 - f2)
+			+ Vector2(1172, 600) * 2.0 * f2 * (1 - f2) + Vector2(1152, 628) * f2 * f2)
+	draw_polyline(leech, Color(1.0, 0.82, 0.55, 0.65), 2.4, true)
+	# small pennant at the masthead, dawn coral
+	poly([Vector2(1092, 524), Vector2(1118, 529 + sin(t * 3.0) * 2.5),
+		Vector2(1092, 536)], Color(0.88, 0.42, 0.30, 0.95))
 	var jib: Array = [Vector2(1086, 560)]
 	for i in range(1, 13):
 		var f: float = float(i) / 12.0
