@@ -789,9 +789,25 @@ func line(a: Vector2, b: Vector2, col: Color, wdt: float = 3.0) -> void:
 func draw_symbol(sym: String, c: Vector2, s: float, col: Color) -> void:
 	match sym:
 		"moon":
-			draw_arc(c, s * 0.38, PI * 0.36, PI * 1.64, 40, col, s * 0.36, true)
-			disc(c + Vector2(cos(PI * 0.36), sin(PI * 0.36)) * s * 0.38, s * 0.17, col)
-			disc(c + Vector2(cos(PI * 1.64), sin(PI * 1.64)) * s * 0.38, s * 0.17, col)
+			# Rev6: filled crescent with pointed horns (outer arc +
+			# bezier inner curve) and a small companion star in the
+			# opening - a thick arc stroke read as a fat letter C
+			var pts: Array = []
+			for i in 33:
+				var a := lerpf(-0.98, -TAU + 0.98, float(i) / 32.0)
+				pts.append(c + Vector2(cos(a), sin(a)) * s * 0.56)
+			var tip_b: Vector2 = pts[pts.size() - 1]
+			var tip_t: Vector2 = pts[0]
+			var ctrl := c + Vector2(-s * 0.52, 0)
+			for i in range(1, 24):
+				var f := float(i) / 24.0
+				pts.append(tip_b * (1 - f) * (1 - f) + ctrl * 2.0 * f * (1 - f) + tip_t * f * f)
+			poly(pts, col)
+			var sc := c + Vector2(s * 0.40, -s * 0.30)
+			poly([sc + Vector2(0, -s * 0.20), sc + Vector2(s * 0.055, -s * 0.055),
+				sc + Vector2(s * 0.20, 0), sc + Vector2(s * 0.055, s * 0.055),
+				sc + Vector2(0, s * 0.20), sc + Vector2(-s * 0.055, s * 0.055),
+				sc + Vector2(-s * 0.20, 0), sc + Vector2(-s * 0.055, -s * 0.055)], col)
 		"wave":
 			for row in 2:
 				var pts := PackedVector2Array()
@@ -929,8 +945,25 @@ func draw_room() -> void:
 			var x := shift + col_i * 128.0
 			line(Vector2(x, y), Vector2(x, y + row_h), Color(0, 0, 0, 0.30), 3.0)
 			var hv := hash1(row * 31 + col_i * 7)
-			if hv > 0.72:
-				draw_rect(Rect2(x + 4, y + 4, 120, row_h - 8), Color(0.55, 0.85, 0.80, 0.05 + hv * 0.05))
+			# Rev6 brick depth: per-brick tone, lit top bevel, dark
+			# foot, pitted speckle and the odd hairline crack, so the
+			# wall stops reading as a flat grid behind the props
+			var tone := Color(0.50, 0.78, 0.74, 0.03 + hv * 0.09) if hv > 0.5 \
+				else Color(0.01, 0.06, 0.08, 0.05 + (0.5 - hv) * 0.16)
+			draw_rect(Rect2(x + 3, y + 3, 122, row_h - 6), tone)
+			line(Vector2(x + 4, y + 4), Vector2(x + 124, y + 4), Color(0.80, 0.96, 0.92, 0.10), 2.0)
+			line(Vector2(x + 4, y + row_h - 4), Vector2(x + 124, y + row_h - 4), Color(0, 0, 0, 0.28), 2.5)
+			for sp in 5:
+				var spx := x + 10 + hash1(row * 91 + col_i * 17 + sp * 7) * 108
+				var spy := y + 8 + hash1(row * 57 + col_i * 23 + sp * 11) * (row_h - 16)
+				disc(Vector2(spx, spy), 1.1 + hash1(sp * 3 + row) * 1.6,
+					Color(0, 0, 0, 0.20) if sp % 2 == 0 else Color(0.85, 0.96, 0.92, 0.10))
+			if hv > 0.86: # hairline crack wandering down one brick
+				var cx0 := x + 24 + hv * 70.0
+				var cpts := PackedVector2Array()
+				for seg in 6:
+					cpts.append(Vector2(cx0 + sin(seg * 1.7 + hv * 9.0) * 5.0, y + 5 + seg * (row_h - 10) / 5.0))
+				draw_polyline(cpts, Color(0, 0, 0, 0.34), 1.6, true)
 			if hv < 0.16: # moss / damp bloom low on wall
 				glow(Vector2(x + 60, y + 30), 46.0, Color(0.20, 0.55, 0.38, 0.16))
 	# damp streaks running down
@@ -945,6 +978,10 @@ func draw_room() -> void:
 		draw_texture_rect(tex_wood, Rect2(bx, 58, 34, 560), true, Color(0.42, 0.38, 0.34))
 		draw_rect(Rect2(bx, 58, 5, 560), Color(1, 0.9, 0.7, 0.10))
 		draw_rect(Rect2(bx + 29, 58, 5, 560), Color(0, 0, 0, 0.35))
+		for gl in 4: # long grain streaks + a knot or two per beam
+			var gx: float = bx + 7.0 + gl * 7.0 + hash1(int(bx) + gl * 13) * 3.0
+			line(Vector2(gx, 66), Vector2(gx + sin(gl * 2.1 + bx) * 2.5, 610), Color(0.05, 0.03, 0.01, 0.30), 1.8)
+		ring(Vector2(bx + 17, 180 + hash1(int(bx) * 3) * 320.0), 4.5, Color(0.05, 0.03, 0.01, 0.45), 1.8)
 	# floor: perspective stone slabs
 	grad_rect(Rect2(0, 600, W, 40), Color(0.10, 0.24, 0.25), Color(0.05, 0.14, 0.16), 10)
 	for i in 7:
@@ -985,6 +1022,7 @@ func draw_room() -> void:
 			var a := TAU * float(i) / 10.0 + st * 2.0
 			var p := sparkle + Vector2(cos(a), sin(a)) * (14.0 + st * 56.0)
 			draw_symbol("star", p, 13.0 * (1.0 - st), Color(BRASS_B, 1.0 - st))
+	draw_atmosphere()
 	# hover outline + label
 	if hover != "" and screen == "room" and panel == "":
 		for hs in HOTSPOTS:
@@ -1018,7 +1056,43 @@ func shadow_ellipse(c: Vector2, rx: float, ry: float, a: float = 0.35) -> void:
 		pts.append(c + Vector2(cos(ang) * rx, sin(ang) * ry))
 	poly(pts, Color(0, 0, 0, a))
 
+func draw_contact_shadows() -> void:
+	# Rev6: soft offset shadows where wall props meet the brick, cast
+	# down-right away from the moon window - objects sit IN the room
+	# instead of floating on it. Drawn before every prop.
+	for r in [Rect2(88, 128, 148, 276), Rect2(308, 102, 252, 196),
+			Rect2(1018, 108, 202, 226), Rect2(330, 334, 152, 180),
+			Rect2(526, 412, 248, 96), Rect2(1042, 362, 172, 274)]:
+		rrect(Rect2(r.position + Vector2(13, 15), r.size), Color(0, 0, 0, 0.30), 14)
+		rrect(Rect2(r.position + Vector2(7, 8), r.size), Color(0, 0, 0, 0.22), 14)
+	ellipse(Vector2(946, 170), 58.0, 58.0, Color(0, 0, 0, 0.26)) # tide clock
+	ellipse(Vector2(766, 274), 56.0, 56.0, Color(0, 0, 0, 0.24)) # globe
+	ellipse(Vector2(904, 414), 94.0, 94.0, Color(0, 0, 0, 0.26)) # astrolabe
+
+func draw_atmosphere() -> void:
+	# Rev6 cover lighting: moonlight gradient wash falling from the
+	# window, warm lantern/candle bounce, corners falling off - the
+	# room is lit, not flat-filled. Over props+water, under HUD.
+	for i in 7: # layered moon wash, strongest at the window
+		var f := float(i) / 7.0
+		poly([Vector2(84, 122), Vector2(238, 150),
+			Vector2(760 - f * 130.0, 628), Vector2(210 + f * 60.0, 640)],
+			Color(0.55, 0.78, 0.97, 0.030))
+	glow(Vector2(170, 210), 330.0, Color(0.55, 0.80, 0.98, 0.20))
+	glow(Vector2(430, 470), 300.0, Color(0.50, 0.76, 0.95, 0.10))
+	if flags.lanternLit: # warm bounce opposite the moon
+		glow(Vector2(650, 300), 430.0, Color(1.0, 0.74, 0.40, 0.17))
+		glow(Vector2(742, 372), 190.0, Color(1.0, 0.70, 0.36, 0.20)) # candle
+		glow(Vector2(894, 402), 210.0, Color(1.0, 0.76, 0.44, 0.10)) # dial brass
+	# depth falloff: top and side edges sink, centre stays lit
+	grad_rect(Rect2(0, 60, W, 150), Color(0.01, 0.04, 0.07, 0.34), Color(0.01, 0.04, 0.07, 0.0), 18)
+	for i in 10:
+		var a := 0.20 * (1.0 - float(i) / 10.0)
+		draw_rect(Rect2(i * 14, 60, 14, 580), Color(0.01, 0.04, 0.07, a))
+		draw_rect(Rect2(W - (i + 1) * 14, 60, 14, 580), Color(0.01, 0.04, 0.07, a))
+
 func draw_props_back() -> void:
+	draw_contact_shadows()
 	draw_window()
 	if panel != "painting" and panel != "safe":
 		draw_painting_room()
@@ -1147,8 +1221,8 @@ func draw_painting_canvas(r: Rect2, big: bool) -> void:
 	# cluster = a grid of large, widely spaced dots under each star
 	# (rows of four), so the count reads at a glance even in the small
 	# dossier inset; star size/brightness steps are deliberately huge
-	var step := clampf(r.size.x * 0.058, 12.0, 24.0)
-	var dot_r := step * 0.31
+	var step := clampf(r.size.x * 0.060, 13.0, 25.0)
+	var dot_r := step * 0.38
 	for i in stars.size():
 		var p := Vector2(r.position.x + stars[i][0] * r.size.x, r.position.y + stars[i][1] * r.size.y)
 		var tier: float = stars[i][2]
@@ -1191,7 +1265,14 @@ func draw_painting_room() -> void:
 	draw_painting_canvas(r, false)
 	# varnish sheen
 	poly([Vector2(330, 102), Vector2(420, 102), Vector2(350, 278), Vector2(308, 278), Vector2(308, 170)], Color(1, 1, 1, 0.05))
-	text_c("\"the harbour that drowned politely\"", 424, 306, 15, Color(PARCH, 0.85))
+	# Rev6: caption on an engraved brass plaque screwed to the wall
+	rrect(Rect2(289, 292, 270, 26), Color(0, 0, 0, 0.35), 7)
+	rrect(Rect2(286, 289, 270, 26), Color(0.40, 0.29, 0.12), 7, BRASS_B, 2)
+	line(Vector2(292, 292), Vector2(550, 292), Color(1.0, 0.93, 0.72, 0.45), 1.8)
+	for sx in [297.0, 545.0]:
+		disc(Vector2(sx, 302), 3.0, BRASS_B)
+		line(Vector2(sx - 2, 300), Vector2(sx + 2, 304), Color(0.25, 0.17, 0.05), 1.4)
+	text_c("\"the harbour that drowned politely\"", 424, 307, 14, Color(0.98, 0.90, 0.68))
 
 func draw_shelf() -> void:
 	var r := Rect2(1008, 98, 202, 226)
@@ -1213,8 +1294,17 @@ func draw_shelf() -> void:
 				col = Color(0.72, 0.55, 0.22)
 				glow(Vector2(x + bw / 2, sy + 30), 30.0, Color(BRASS_B, 0.35))
 			rrect(Rect2(x, sy + 58 - bh, bw, bh), col, 3, Color(0, 0, 0, 0.45), 1)
+			# Rev6 spine modelling: lit left edge, shadowed right,
+			# darker foot, page block on some - books, not blocks
+			draw_rect(Rect2(x + 1.5, sy + 58 - bh + 2, 3.0, bh - 4), Color(1, 0.95, 0.85, 0.20))
+			draw_rect(Rect2(x + bw - 4.5, sy + 58 - bh + 2, 3.0, bh - 4), Color(0, 0, 0, 0.34))
+			grad_rect(Rect2(x + 2, sy + 58 - bh * 0.45, bw - 4, bh * 0.45),
+				Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.30), 6)
+			if hash1(shelf_i * 40 + book_i * 19) > 0.62:
+				draw_rect(Rect2(x + bw * 0.30, sy + 58 - bh + 3, bw * 0.40, 3.5), Color(0.92, 0.86, 0.70, 0.85))
 			line(Vector2(x + 3, sy + 58 - bh + 8), Vector2(x + bw - 3, sy + 58 - bh + 8), Color(BRASS_B, 0.65), 2.0)
 			line(Vector2(x + 3, sy + 48), Vector2(x + bw - 3, sy + 48), Color(BRASS_B, 0.45), 2.0)
+			line(Vector2(x + 3, sy + 58 - bh * 0.52), Vector2(x + bw - 3, sy + 58 - bh * 0.52), Color(BRASS_B, 0.30), 1.6)
 			if is_gilt:
 				draw_symbol(gilt[book_i], Vector2(x + bw / 2, sy + 32), 15.0, Color(0.25, 0.17, 0.05))
 			x += bw + 3.0
@@ -1367,6 +1457,10 @@ func draw_desk() -> void:
 	disc(Vector2(742, 402), 12.0, BRASS)
 	draw_rect(Rect2(737, 368, 10, 34), Color(0.94, 0.90, 0.80))
 	var flick := sin(t * 11.0) * 1.6 + sin(t * 23.0) * 0.8
+	# Rev6 bounce: candlelight washes the chart, desk top and globe
+	glow(Vector2(742 + flick, 356), 150.0, Color(1.0, 0.70, 0.34, 0.34))
+	glow(Vector2(650, 392), 170.0, Color(1.0, 0.74, 0.40, 0.16))
+	ellipse(Vector2(742, 404), 58.0, 9.0, Color(1.0, 0.78, 0.42, 0.30))
 	glow(Vector2(742 + flick, 356), 44.0, Color(1.0, 0.72, 0.35, 0.55))
 	poly([Vector2(742 + flick, 342), Vector2(748, 360), Vector2(742, 366), Vector2(736, 360)], Color(1.0, 0.78, 0.38))
 	disc(Vector2(742 + flick * 0.5, 358), 3.6, Color(1.0, 0.95, 0.78))
@@ -1736,12 +1830,12 @@ func draw_toast() -> void:
 
 func draw_hud() -> void:
 	# top bar
-	rrect(Rect2(12, 10, 788, 56), Color(0.03, 0.10, 0.12, 0.94), 14, BRASS, 2)
+	rrect(Rect2(12, 10, 788, 50), Color(0.03, 0.10, 0.12, 0.88), 13, Color(BRASS, 0.75), 1)
 	draw_symbol("anchor", Vector2(44, 38), 34.0, BRASS_B)
 	text("TIDEBOUND VAULT", Vector2(70, 46), 27, BRASS_B)
 	text(objective(), Vector2(338, 45), 20, PARCH)
 	# tide gauge
-	rrect(Rect2(812, 10, 312, 56), Color(0.03, 0.10, 0.12, 0.94), 14, Color(SEA, 0.8), 2)
+	rrect(Rect2(812, 10, 312, 50), Color(0.03, 0.10, 0.12, 0.88), 13, Color(SEA, 0.65), 1)
 	text("TIDE", Vector2(830, 34), 16, Color(SEA.lightened(0.35)))
 	var left := tide_left()
 	text("%d:%02d" % [int(left) / 60, int(left) % 60], Vector2(1048, 36), 19, PARCH)
@@ -1752,16 +1846,16 @@ func draw_hud() -> void:
 		rrect(Rect2(830, 42, 276 * frac, 13), col, 6)
 		disc(Vector2(830 + 276 * frac, 48.5), 8.0, col.lightened(0.3))
 	# hint button
-	var hb := Rect2(1136, 10, 132, 56)
+	var hb := Rect2(1136, 10, 132, 50)
 	var hot := hb.has_point(mouse)
-	rrect(hb, Color(0.16, 0.28, 0.28, 0.97) if hot else Color(0.03, 0.10, 0.12, 0.94), 14, BRASS_B if hot else BRASS, 2)
+	rrect(hb, Color(0.16, 0.28, 0.28, 0.95) if hot else Color(0.03, 0.10, 0.12, 0.88), 13, BRASS_B if hot else Color(BRASS, 0.75), 1)
 	glow(Vector2(1164, 38), 22.0, Color(1.0, 0.85, 0.45, 0.5))
 	disc(Vector2(1164, 34), 9.0, Color(1.0, 0.88, 0.50))
 	draw_rect(Rect2(1159, 42, 10, 7), BRASS)
 	text("HINT (H)", Vector2(1184, 46), 19, PARCH)
 	draw_toast()
 	# inventory bar
-	rrect(Rect2(12, 632, 1256, 80), Color(0.03, 0.10, 0.12, 0.96), 16, BRASS, 2)
+	rrect(Rect2(12, 638, 1256, 74), Color(0.03, 0.10, 0.12, 0.90), 15, Color(BRASS, 0.75), 1)
 	text("INVENTORY", Vector2(34, 664), 19, BRASS_B)
 	text("click, then use it", Vector2(34, 690), 15, Color(PARCH, 0.72))
 	if inventory.is_empty():
@@ -1826,59 +1920,11 @@ func panel_backdrop(alpha: float = 0.52) -> void:
 	draw_rect(Rect2(0, 0, W, H), Color(0.01, 0.05, 0.08, alpha))
 	glow(Vector2(640, 350), 520.0, Color(1.0, 0.80, 0.48, 0.14))
 
-func panel_foreground_water(exclude: Rect2) -> void:
-	# Tide water laps the ROOM around an open inspection, synced to the
-	# timer - but it is clipped to the two side strips outside the
-	# modal's rect, so no foreground water ever crosses the modal, its
-	# rim, its glyphs or its close knob. Drawn before the modal too:
-	# belt and braces, the modal is 100% clean above the water.
-	# Rev5: every colour here is pre-dimmed to the level the modal
-	# backdrop (alpha 0.52-0.68 over the room) leaves the room water
-	# at, so the strips sit UNDER the vignette instead of glowing
-	# cyan through it; foam/shimmer are clamped strictly inside the
-	# strip so no fleck can drift over the modal frame or subtitle.
-	var wy := clampf(water_y() + 36.0, 516.0, 602.0)
-	for strip in [[0.0, exclude.position.x], [exclude.position.x + exclude.size.x, float(W)]]:
-		var x0: float = strip[0]
-		var x1: float = strip[1]
-		if x1 - x0 < 8.0:
-			continue
-		var pts: Array = []
-		var crest := PackedVector2Array()
-		var n := maxi(2, int((x1 - x0) / 16.0))
-		for i in n + 1:
-			var x := x0 + (x1 - x0) * float(i) / float(n)
-			var y := wy + sin(x * 0.016 + t * 1.9) * 3.2
-			pts.append(Vector2(x, y))
-			crest.append(Vector2(x, y))
-		pts.append(Vector2(x1, 642))
-		pts.append(Vector2(x0, 642))
-		poly(pts, Color(0.028, 0.165, 0.20, 0.90))
-		draw_polyline(crest, Color(0.36, 0.47, 0.48, 0.80), 3.0, true)
-		# fade the strip's inner edge into the backdrop so the clip
-		# boundary never reads as a hard vertical wall of water
-		var inner_x := x1 if x0 == 0.0 else x0
-		var dir := -1.0 if x0 == 0.0 else 1.0
-		for k in 16:
-			var fx2 := inner_x + dir * float(k) * 2.0
-			draw_rect(Rect2(minf(fx2, fx2 + dir * 2.0), wy - 6.0, 2.0, 654.0 - wy),
-				Color(0.01, 0.05, 0.08, 0.62 * (1.0 - float(k) / 16.0)))
-		# foam flecks + lantern shimmer, only inside this strip and
-		# never crossing its inner edge toward modal/subtitle
-		for i in 16:
-			var frx := 8.0 + hash1(i) * 14.0
-			var fx := clampf(x0 + hash1(i * 31 + int(x0)) * (x1 - x0),
-				x0 + frx + 3.0, x1 - frx - 3.0)
-			ellipse(Vector2(fx, wy + 4.0 + hash1(i * 37) * 12.0),
-				frx, 2.6, Color(0.38, 0.48, 0.48, 0.42))
-		for i in 7:
-			var y := wy + 8.0 + i * 5.0
-			if y > 638.0:
-				break
-			var cx := (x0 + x1) / 2.0 + sin(t * 2.4 + i * 1.8 + x0) * (x1 - x0) * 0.18
-			var wdt := minf(64.0 - i * 5.0, (x1 - x0) * 0.7)
-			line(Vector2(cx - wdt / 2, y), Vector2(cx + wdt / 2, y),
-				Color(0.55, 0.42, 0.24, 0.26 - i * 0.026), 3.0)
+# Rev6: NO foreground water while an inspection panel is open. Rev3-5
+# clipped/pre-dimmed a cyan strip beside the modal and the panel still
+# read it as a layering bug through the dimmer; the root fix is to not
+# draw it at all. The room's own tide water stays behind the backdrop,
+# dimmed with the rest of the room - nothing crosses the modal edge.
 
 func close_knob(c: Vector2) -> void:
 	disc(c, 17.0, Color(0.52, 0.38, 0.16))
@@ -1902,7 +1948,6 @@ func draw_panel() -> void:
 
 func draw_safe_panel() -> void:
 	panel_backdrop(0.62)
-	panel_foreground_water(Rect2(148, 92, 852, 532)) # clue+card+safe+X
 	# clue in frame: cropped star painting + chart margin at the left edge
 	var pr := Rect2(162, 112, 228, 172)
 	rrect(Rect2(154, 104, 244, 188), Color(0.48, 0.35, 0.15), 8, BRASS_B, 3)
@@ -1940,16 +1985,18 @@ func draw_safe_panel() -> void:
 					Color(0.54, 0.42, 0.23, 0.45), 1.6)
 			glow(Vector2(gx, 15), 10.0 + 26.0 * tier,
 				Color(1.0, 0.84, 0.42, 0.05 + 0.30 * tier))
-			draw_symbol("star", Vector2(gx, 15), 8.0 + tier * 29.0,
-				Color(0.58, 0.45, 0.30, 0.62).lerp(
-					Color(0.94, 0.63, 0.13, 1.0), tier * tier))
-			disc(Vector2(gx, 15), 1.2 + tier * 3.6,
-				Color(0.45, 0.34, 0.20).lerp(Color(1.0, 0.96, 0.82), tier))
+			# Rev6: every card star SOLID filled like the painting's
+			# (column 2 read hollow with a dark core) - saturated
+			# gold at all tiers, bright cream core, dark outline
+			draw_symbol("star", Vector2(gx, 15), 9.5 + tier * 28.0,
+				Color(0.62, 0.44, 0.20, 1.0).lerp(
+					Color(0.97, 0.68, 0.16, 1.0), tier))
+			disc(Vector2(gx, 15), 2.6 + tier * 3.4, Color(1.0, 0.97, 0.86))
 			for k in counts[si]:
 				var row_i: int = k / 4
 				var in_row := mini(4, counts[si] - row_i * 4)
-				var dx := gx + (float(k % 4) - float(in_row - 1) / 2.0) * 12.0
-				disc(Vector2(dx, 43 + row_i * 15), 3.4 + tier * 1.1,
+				var dx := gx + (float(k % 4) - float(in_row - 1) / 2.0) * 13.0
+				disc(Vector2(dx, 42 + row_i * 16), 4.7 + tier * 0.7,
 					Color(0.48, 0.38, 0.24).lerp(Color(0.30, 0.20, 0.07), tier))
 		# no lens icon here: it would cover the fourth cluster
 	else:
@@ -2016,7 +2063,6 @@ func draw_safe_panel() -> void:
 
 func draw_dial_panel() -> void:
 	panel_backdrop(0.68)
-	panel_foreground_water(Rect2(356, 80, 578, 548)) # astrolabe+crank+X
 	# pedestal + rings filling the frame, room and water around them
 	var c := Vector2(612, 372)
 	shadow_ellipse(Vector2(612, 618), 260, 18, 0.45)
@@ -2072,7 +2118,6 @@ func draw_dial_panel() -> void:
 
 func draw_painting_panel() -> void:
 	panel_backdrop()
-	panel_foreground_water(Rect2(300, 78, 716, 538)) # frame+plaque+X
 	var r := Rect2(330, 104, 620, 440)
 	shadow_ellipse(Vector2(640, 570), 330, 18, 0.45)
 	rrect(Rect2(312, 86, 656, 476), Color(0.48, 0.35, 0.15), 12, BRASS_B, 4)
@@ -2090,7 +2135,6 @@ func draw_painting_panel() -> void:
 
 func draw_chart_panel() -> void:
 	panel_backdrop()
-	panel_foreground_water(Rect2(308, 84, 668, 472)) # chart+lens+X
 	var r := Rect2(322, 96, 636, 452)
 	shadow_ellipse(Vector2(640, 562), 330, 18, 0.45)
 	draw_texture_rect(tex_parch, r, true, Color(1, 1, 1))
@@ -2128,7 +2172,6 @@ func draw_chart_panel() -> void:
 
 func draw_door_panel() -> void:
 	panel_backdrop()
-	panel_foreground_water(Rect2(364, 68, 552, 568)) # door+button+X
 	# the great door itself, whole and filling the frame
 	var r := Rect2(392, 84, 496, 540)
 	shadow_ellipse(Vector2(640, 632), 280, 16, 0.45)
@@ -2197,16 +2240,48 @@ func draw_door_panel() -> void:
 	close_knob(Vector2(918, 108))
 
 # ---------------- dawn / escaped ----------------
+func dawn_sky_color(y: float) -> Color:
+	# one sky function for outside AND inside the arch, so the two
+	# can never disagree at the same height (Rev6)
+	var stops := [[0.0, Color(0.10, 0.16, 0.38)], [150.0, Color(0.25, 0.27, 0.53)],
+		[300.0, Color(0.63, 0.39, 0.49)], [400.0, Color(0.96, 0.58, 0.34)],
+		[470.0, Color(1.0, 0.76, 0.46)]]
+	for i in stops.size() - 1:
+		if y <= stops[i + 1][0]:
+			var f: float = (y - float(stops[i][0])) / (float(stops[i + 1][0]) - float(stops[i][0]))
+			return stops[i][1].lerp(stops[i + 1][1], clampf(f, 0.0, 1.0))
+	return stops[stops.size() - 1][1]
+
+func dawn_sea_color(y: float) -> Color:
+	var stops := [[470.0, Color(0.16, 0.42, 0.48)], [560.0, Color(0.10, 0.32, 0.42)],
+		[720.0, Color(0.05, 0.20, 0.30)]]
+	for i in stops.size() - 1:
+		if y <= stops[i + 1][0]:
+			var f: float = (y - float(stops[i][0])) / (float(stops[i + 1][0]) - float(stops[i][0]))
+			return stops[i][1].lerp(stops[i + 1][1], clampf(f, 0.0, 1.0))
+	return stops[stops.size() - 1][1]
+
+func wavy_line(x0: float, x1: float, y: float, col: Color, wdt: float, phase: float) -> void:
+	# Rev6: water marks are broken wavelets, never rigid ruled lines
+	var pts := PackedVector2Array()
+	var n := maxi(2, int((x1 - x0) / 9.0))
+	for i in n + 1:
+		var f := float(i) / float(n)
+		pts.append(Vector2(lerpf(x0, x1, f),
+			y + sin(f * 9.0 + phase) * 1.7 + sin(f * 23.0 + phase * 2.0) * 0.7))
+	draw_polyline(pts, col, wdt, true)
+
 func draw_dawn() -> void:
-	# Rev5: 176 gradient steps (~2.7px bands) + deterministic dither
-	# grain over the sky, so no horizontal colour banding survives
-	grad_rect(Rect2(0, 0, W, 470), Color(0.10, 0.16, 0.38), Color(0.98, 0.62, 0.34), 176)
-	grad_rect(Rect2(0, 300, W, 170), Color(0.98, 0.62, 0.34, 0.0), Color(1.0, 0.78, 0.46, 0.85), 72)
-	for i in 1100:
+	# Rev6: true 1px multi-stop gradient + heavy deterministic
+	# dither (5,200 specks) - banding has nowhere left to live,
+	# even after JPEG
+	for yy in 470:
+		draw_rect(Rect2(0, yy, W, 1.6), dawn_sky_color(float(yy)))
+	for i in 5200:
 		var dx2 := hash1(i * 41 + 5) * W
 		var dy2 := hash1(i * 59 + 11) * 468.0
-		draw_rect(Rect2(dx2, dy2, 1.8, 1.8),
-			Color(0, 0, 0, 0.045) if i % 2 == 0 else Color(1, 0.95, 0.88, 0.038))
+		draw_rect(Rect2(dx2, dy2, 1.7, 1.7),
+			Color(0, 0, 0, 0.075) if i % 2 == 0 else Color(1, 0.95, 0.88, 0.065))
 	for i in 90:
 		var sx := hash1(i * 3) * W
 		var sy := hash1(i * 7) * 240.0
@@ -2273,40 +2348,93 @@ func draw_dawn() -> void:
 			Color(0.46, 0.36, 0.54, 0.20))
 	poly([Vector2(0, 470), Vector2(0, 408), Vector2(180, 388), Vector2(330, 430), Vector2(470, 470)], Color(0.10, 0.14, 0.28))
 	poly([Vector2(1030, 470), Vector2(1120, 402), Vector2(1220, 420), Vector2(1280, 448), Vector2(1280, 470)], Color(0.10, 0.14, 0.28))
+	# Rev6 skyline: a paler back row offset behind, then a front row
+	# where no two houses share width/height/roof/window rhythm -
+	# gable, flat parapet, hip, mansard, stepped, tower with dome;
+	# windows are lit rectangles of varied size, some dark, awnings
+	for i in 8: # back row, hazier and higher
+		var bx := 500.0 + i * 74.0 + hash1(i * 7) * 22.0
+		var bw2 := 40.0 + hash1(i * 11) * 30.0
+		var bh2 := 44.0 + hash1(i * 13) * 52.0
+		draw_rect(Rect2(bx, 470 - bh2, bw2, bh2), Color(0.30, 0.28, 0.46, 0.55))
+		poly([Vector2(bx - 2, 470 - bh2), Vector2(bx + bw2 * 0.5, 470 - bh2 - 12 - hash1(i) * 10),
+			Vector2(bx + bw2 + 2, 470 - bh2)], Color(0.26, 0.24, 0.42, 0.55))
 	var hx := 512.0
 	var house_w := [46.0, 34.0, 54.0, 38.0, 60.0, 36.0, 50.0, 40.0, 56.0, 34.0]
 	var house_h := [34.0, 52.0, 28.0, 62.0, 40.0, 70.0, 30.0, 56.0, 44.0, 64.0]
 	for i in 10:
 		var hw: float = house_w[i]
 		var hh: float = house_h[i]
-		var body := Color(0.11, 0.13, 0.28).lerp(Color(0.20, 0.17, 0.32), hash1(i * 29))
+		var body := Color(0.10, 0.12, 0.27).lerp(Color(0.23, 0.19, 0.34), hash1(i * 29))
+		var roof := Color(0.07, 0.09, 0.22)
 		draw_rect(Rect2(hx, 470 - hh, hw, hh), body)
-		if i % 3 == 0: # steep gable
-			poly([Vector2(hx - 3, 470 - hh), Vector2(hx + hw * (0.35 + hash1(i) * 0.3), 470 - hh - 14 - hash1(i * 7) * 12), Vector2(hx + hw + 3, 470 - hh)], Color(0.09, 0.11, 0.24))
-		elif i % 3 == 1: # flat roof with parapet
-			draw_rect(Rect2(hx - 2, 470 - hh - 6, hw + 4, 7), Color(0.09, 0.11, 0.24))
-		else: # hip roof
-			poly([Vector2(hx - 3, 470 - hh), Vector2(hx + hw * 0.28, 470 - hh - 13), Vector2(hx + hw * 0.72, 470 - hh - 13), Vector2(hx + hw + 3, 470 - hh)], Color(0.09, 0.11, 0.24))
-		if i % 2 == 0:
-			draw_rect(Rect2(hx + hw * (0.18 + hash1(i * 13) * 0.55), 470 - hh - 20, 7, 18), Color(0.09, 0.11, 0.24))
-		line(Vector2(hx + hw - 1, 470 - hh), Vector2(hx + hw - 1, 470), Color(1.0, 0.72, 0.42, 0.38), 2.2)
-		line(Vector2(hx + hw * 0.55, 470 - hh - 10), Vector2(hx + hw + 2, 470 - hh), Color(1.0, 0.74, 0.44, 0.42), 2.2)
-		for wy_i in 2:
-			for wx_i in 2:
-				if hash1(i * 31 + wy_i * 7 + wx_i * 3) > 0.42:
-					disc(Vector2(hx + hw * (0.30 + wx_i * 0.40), 470 - hh + 13 + wy_i * 17), 2.5, Color(1.0, 0.82, 0.48, 0.9))
+		# dawn rim on the sun side + shaded far side
+		draw_rect(Rect2(hx + hw - 4, 470 - hh, 4, hh), Color(1.0, 0.72, 0.42, 0.30))
+		draw_rect(Rect2(hx, 470 - hh, 5, hh), Color(0, 0, 0, 0.30))
+		match i % 6:
+			0: # steep gable, off-centre ridge
+				poly([Vector2(hx - 3, 470 - hh), Vector2(hx + hw * (0.35 + hash1(i) * 0.3), 470 - hh - 14 - hash1(i * 7) * 12), Vector2(hx + hw + 3, 470 - hh)], roof)
+			1: # flat parapet + roof box
+				draw_rect(Rect2(hx - 2, 470 - hh - 6, hw + 4, 7), roof)
+				draw_rect(Rect2(hx + hw * 0.22, 470 - hh - 15, hw * 0.36, 10), roof)
+			2: # hip roof
+				poly([Vector2(hx - 3, 470 - hh), Vector2(hx + hw * 0.28, 470 - hh - 13), Vector2(hx + hw * 0.72, 470 - hh - 13), Vector2(hx + hw + 3, 470 - hh)], roof)
+			3: # mansard: steep skirt + shallow cap
+				poly([Vector2(hx - 3, 470 - hh), Vector2(hx + 6, 470 - hh - 13), Vector2(hx + hw - 6, 470 - hh - 13), Vector2(hx + hw + 3, 470 - hh)], roof)
+				poly([Vector2(hx + 6, 470 - hh - 13), Vector2(hx + hw * 0.5, 470 - hh - 21), Vector2(hx + hw - 6, 470 - hh - 13)], roof)
+			4: # stepped gable
+				for st in 3:
+					draw_rect(Rect2(hx + st * hw * 0.16, 470 - hh - 6 - st * 6, hw - st * hw * 0.32, 7), roof)
+			5: # tower with dome + finial
+				draw_rect(Rect2(hx + hw * 0.18, 470 - hh - 16, hw * 0.64, 17), body)
+				var dome: Array = []
+				for seg in 17:
+					var da := PI + PI * float(seg) / 16.0
+					dome.append(Vector2(hx + hw * 0.5 + cos(da) * hw * 0.34, 470 - hh - 16 + sin(da) * 15.0))
+				poly(dome, roof)
+				line(Vector2(hx + hw * 0.5, 470 - hh - 31), Vector2(hx + hw * 0.5, 470 - hh - 40), roof, 2.5)
+				disc(Vector2(hx + hw * 0.5, 470 - hh - 42), 2.6, Color(1.0, 0.82, 0.48, 0.9))
+		if i % 2 == 0 and i % 6 != 5:
+			draw_rect(Rect2(hx + hw * (0.18 + hash1(i * 13) * 0.55), 470 - hh - 20, 7, 18), roof)
+			if hash1(i * 37) > 0.55: # chimney smoke wisp
+				glow(Vector2(hx + hw * 0.45, 470 - hh - 30), 13.0, Color(0.85, 0.80, 0.85, 0.20))
+		# windows: 1-3 columns by width, rows by height, lit or dark
+		var cols := 1 if hw < 40.0 else (3 if hw > 52.0 else 2)
+		var rows := maxi(1, int(hh / 22.0))
+		for wy_i in rows:
+			for wx_i in cols:
+				var wx := hx + hw * (float(wx_i) + 0.5) / float(cols)
+				var wy := 470 - hh + 12 + wy_i * 20.0
+				if wy > 460.0:
+					continue
+				var lit := hash1(i * 31 + wy_i * 7 + wx_i * 3) > 0.38
+				var ww := 4.5 + hash1(i * 41 + wx_i) * 3.0
+				var wh := 6.5 + hash1(i * 43 + wy_i) * 4.0
+				if lit:
+					glow(Vector2(wx, wy), 9.0, Color(1.0, 0.80, 0.45, 0.35))
+					draw_rect(Rect2(wx - ww / 2, wy - wh / 2, ww, wh), Color(1.0, 0.83, 0.50, 0.95))
+					line(Vector2(wx, wy - wh / 2), Vector2(wx, wy + wh / 2), Color(0.35, 0.22, 0.10, 0.8), 1.2)
+				else:
+					draw_rect(Rect2(wx - ww / 2, wy - wh / 2, ww, wh), Color(0.05, 0.07, 0.16, 0.9))
+		if i % 3 == 1: # harbour awning over the ground floor
+			poly([Vector2(hx + 3, 452), Vector2(hx + hw - 3, 452),
+				Vector2(hx + hw + 2, 460), Vector2(hx - 2, 460)], Color(0.42, 0.20, 0.16))
+			for aw in 4:
+				line(Vector2(hx + 6 + aw * (hw - 10) / 3.0, 452), Vector2(hx + 4 + aw * (hw - 6) / 3.0, 460),
+					Color(0.92, 0.85, 0.70, 0.55), 2.4)
 		hx += hw + 5.0 + hash1(i * 17) * 9.0
-	grad_rect(Rect2(0, 470, W, 250), Color(0.16, 0.42, 0.48), Color(0.05, 0.20, 0.30), 26)
-	for i in 26:
+	for yy in range(470, 720):
+		draw_rect(Rect2(0, yy, W, 1.6), dawn_sea_color(float(yy)))
+	for i in 26: # sun glitter path: broken wavelets, not ruled lines
 		var y := 478.0 + i * 8.6
 		var wdt := 22.0 + i * 5.2 + sin(t * 2.2 + i * 2.7) * 26.0
 		var cx := sun.x + sin(t * 1.8 + i * 2.1) * 16.0
-		line(Vector2(cx - wdt / 2, y), Vector2(cx - wdt * 0.10, y), Color(1.0, 0.80, 0.46, 0.42 - i * 0.012), 3.2)
-		line(Vector2(cx + wdt * 0.16, y), Vector2(cx + wdt / 2, y), Color(1.0, 0.80, 0.46, 0.30 - i * 0.010), 3.2)
-	for i in 30:
-		var y := 482.0 + hash1(i * 29) * 210.0
-		var x := hash1(i * 31) * 1220.0
-		line(Vector2(x, y), Vector2(x + 26 + hash1(i) * 40, y), Color(0.75, 0.92, 0.92, 0.28), 2.4)
+		wavy_line(cx - wdt / 2, cx - wdt * 0.10, y, Color(1.0, 0.80, 0.46, 0.42 - i * 0.012), 3.2, i * 1.7 + t * 1.4)
+		wavy_line(cx + wdt * 0.16, cx + wdt / 2, y + 1.5, Color(1.0, 0.80, 0.46, 0.30 - i * 0.010), 3.2, i * 2.3 - t * 1.1)
+	for i in 44: # ambient wavelets across the whole sea
+		var y := 482.0 + hash1(i * 29) * 218.0
+		var x := hash1(i * 31) * 1200.0
+		wavy_line(x, x + 30 + hash1(i) * 52, y, Color(0.75, 0.92, 0.92, 0.20 + hash1(i * 7) * 0.14), 2.4, i * 2.9 + t)
 	# open great door foreground left, dawn sea through the arch
 	draw_arc(Vector2(246, 300), 158, PI, TAU, 96, Color(0.08, 0.20, 0.23), 34.0, true)
 	draw_arc(Vector2(246, 300), 158, PI, TAU, 96, Color(BRASS, 0.55), 4.0, true)
@@ -2318,27 +2446,42 @@ func draw_dawn() -> void:
 	# circle exactly (centre 246,300 r143), so the curve is smooth
 	for i in 231:
 		var y := 158.0 + float(i) * 2.0
-		var f := (y - 158.0) / 462.0
 		var hw := 143.0
 		if y < 300.0:
 			hw = sqrt(maxf(0.0, 143.0 * 143.0 - (y - 300.0) * (y - 300.0)))
-		var col := Color(0.42, 0.50, 0.74).lerp(Color(1.0, 0.78, 0.48), clampf(f / 0.68, 0.0, 1.0))
-		if f > 0.68:
-			col = Color(0.20, 0.48, 0.52).lerp(Color(0.08, 0.28, 0.38), (f - 0.68) / 0.32)
+		# Rev6: identical sky/sea colour as outside at this height
+		var col := dawn_sky_color(y) if y < 470.0 else dawn_sea_color(y)
 		draw_rect(Rect2(246.0 - hw, y, hw * 2.0, 3.0), col)
 	# through the arch: headland + harbour silhouettes, no second sun -
 	# the one dawn sun sits behind the skyline at right
 	poly([Vector2(100, 470), Vector2(100, 442), Vector2(178, 428), Vector2(252, 446), Vector2(330, 438), Vector2(392, 452), Vector2(392, 470)], Color(0.12, 0.16, 0.30, 0.92))
-	for i in 4:
-		var thx := 138.0 + i * 58.0
-		var thh := 20.0 + hash1(i * 23) * 18.0
-		draw_rect(Rect2(thx, 462 - thh, 30 + hash1(i * 7) * 12, thh), Color(0.10, 0.13, 0.27, 0.95))
-		poly([Vector2(thx - 2, 462 - thh), Vector2(thx + 17, 462 - thh - 11), Vector2(thx + 36, 462 - thh)], Color(0.08, 0.11, 0.24, 0.95))
-		disc(Vector2(thx + 12, 462 - thh + 11), 2.2, Color(1.0, 0.82, 0.48, 0.9))
-	for i in 12:
+	var arch_houses := [[132.0, 34.0, 24.0, 0], [176.0, 26.0, 38.0, 1],
+		[214.0, 42.0, 20.0, 2], [268.0, 30.0, 32.0, 3], [310.0, 46.0, 26.0, 0]]
+	for ah in arch_houses: # varied harbour houses through the arch
+		var thx: float = ah[0]
+		var thw: float = ah[1]
+		var thh: float = ah[2]
+		draw_rect(Rect2(thx, 462 - thh, thw, thh), Color(0.10, 0.13, 0.27, 0.95))
+		draw_rect(Rect2(thx + thw - 3, 462 - thh, 3, thh), Color(1.0, 0.72, 0.42, 0.28))
+		match int(ah[3]):
+			0:
+				poly([Vector2(thx - 2, 462 - thh), Vector2(thx + thw * 0.5, 462 - thh - 12), Vector2(thx + thw + 2, 462 - thh)], Color(0.08, 0.11, 0.24, 0.95))
+			1: # tower
+				draw_rect(Rect2(thx + thw * 0.2, 462 - thh - 14, thw * 0.6, 15), Color(0.10, 0.13, 0.27, 0.95))
+				poly([Vector2(thx + thw * 0.12, 462 - thh - 14), Vector2(thx + thw * 0.5, 462 - thh - 28), Vector2(thx + thw * 0.88, 462 - thh - 14)], Color(0.08, 0.11, 0.24, 0.95))
+			2: # flat + chimney
+				draw_rect(Rect2(thx - 2, 462 - thh - 5, thw + 4, 6), Color(0.08, 0.11, 0.24, 0.95))
+				draw_rect(Rect2(thx + thw * 0.65, 462 - thh - 16, 6, 12), Color(0.08, 0.11, 0.24, 0.95))
+			3: # hip
+				poly([Vector2(thx - 2, 462 - thh), Vector2(thx + thw * 0.3, 462 - thh - 11), Vector2(thx + thw * 0.7, 462 - thh - 11), Vector2(thx + thw + 2, 462 - thh)], Color(0.08, 0.11, 0.24, 0.95))
+		for wi in 2:
+			if hash1(int(thx) + wi * 7) > 0.3:
+				draw_rect(Rect2(thx + thw * (0.28 + wi * 0.38) - 2.5, 462 - thh + 8, 5, 7),
+					Color(1.0, 0.82, 0.48, 0.92))
+	for i in 14:
 		var wy := 486.0 + hash1(i * 29) * 120.0
-		var wx := 126.0 + hash1(i * 31) * 220.0
-		line(Vector2(wx, wy), Vector2(wx + 24 + hash1(i) * 34, wy), Color(0.85, 0.92, 0.92, 0.30), 2.4)
+		var wx := 126.0 + hash1(i * 31) * 200.0
+		wavy_line(wx, wx + 28 + hash1(i) * 40, wy, Color(0.85, 0.92, 0.92, 0.30), 2.4, i * 2.1 + t)
 	glow(Vector2(246, 440), 260.0, Color(1.0, 0.80, 0.48, 0.26))
 	# clean arch edge redrawn over the interior slices
 	# Rev5: soft halo arcs either side of the arch edge kill the
@@ -2420,10 +2563,25 @@ func draw_dawn() -> void:
 			Vector2(gx + 10.0 * sc, gy + 1.2 * sc)], bcol)
 	# moored boat + rocks fill the lower-right water
 	poly([Vector2(1006, 638), Vector2(1176, 638), Vector2(1138, 674), Vector2(1046, 674)], Color(0.10, 0.13, 0.26))
+	poly([Vector2(1006, 638), Vector2(1176, 638), Vector2(1162, 652), Vector2(1022, 652)], Color(0.16, 0.19, 0.34))
 	line(Vector2(1006, 638), Vector2(1176, 638), Color(BRASS, 0.55), 3.5)
 	line(Vector2(1092, 638), Vector2(1092, 540), Color(0.10, 0.13, 0.26), 5.0)
-	poly([Vector2(1098, 548), Vector2(1098, 628), Vector2(1152, 628)], Color(0.94, 0.86, 0.70, 0.92))
-	poly([Vector2(1086, 560), Vector2(1086, 628), Vector2(1042, 628)], Color(0.88, 0.76, 0.58, 0.85))
+	# Rev6 sails belly with wind (bezier leech), shaded foot
+	var sail: Array = [Vector2(1098, 548)]
+	for i in range(1, 13):
+		var f: float = float(i) / 12.0
+		sail.append(Vector2(1098, 548) * (1 - f) * (1 - f) \
+			+ Vector2(1172, 600) * 2.0 * f * (1 - f) + Vector2(1152, 628) * f * f)
+	sail.append(Vector2(1098, 628))
+	poly(sail, Color(0.94, 0.86, 0.70, 0.92))
+	poly([Vector2(1098, 628), Vector2(1152, 628), Vector2(1130, 612), Vector2(1098, 606)], Color(0.80, 0.68, 0.50, 0.55))
+	var jib: Array = [Vector2(1086, 560)]
+	for i in range(1, 13):
+		var f: float = float(i) / 12.0
+		jib.append(Vector2(1086, 560) * (1 - f) * (1 - f) \
+			+ Vector2(1024, 604) * 2.0 * f * (1 - f) + Vector2(1042, 628) * f * f)
+	jib.append(Vector2(1086, 628))
+	poly(jib, Color(0.88, 0.76, 0.58, 0.85))
 	glow(Vector2(1092, 534), 30.0, Color(1.0, 0.80, 0.45, 0.50))
 	line(Vector2(1092, 540), Vector2(1092, 524), Color(0.10, 0.13, 0.26), 3.5)
 	poly([Vector2(1083, 526), Vector2(1101, 526), Vector2(1096, 518), Vector2(1088, 518)], Color(0.10, 0.13, 0.26))
@@ -2431,7 +2589,8 @@ func draw_dawn() -> void:
 	line(Vector2(1092, 526), Vector2(1092, 543), Color(0.10, 0.13, 0.26, 0.8), 2.0)
 	for i in 7:
 		var ry := 686.0 + i * 5.0
-		line(Vector2(1052 + sin(t * 2.0 + i * 1.8) * 12, ry), Vector2(1132 + cos(t * 1.7 + i) * 12, ry), Color(1.0, 0.82, 0.50, 0.30 - i * 0.03), 2.6)
+		wavy_line(1052 + sin(t * 2.0 + i * 1.8) * 12, 1132 + cos(t * 1.7 + i) * 12, ry,
+			Color(1.0, 0.82, 0.50, 0.30 - i * 0.03), 2.6, i * 1.9 + t)
 	ellipse(Vector2(1246, 694), 62.0, 20.0, Color(0.09, 0.12, 0.24))
 	ellipse(Vector2(1218, 682), 38.0, 15.0, Color(0.12, 0.15, 0.28))
 	rrect(Rect2(560, 84, 660, 228), Color(0.03, 0.09, 0.13, 0.88), 20, BRASS, 2)
